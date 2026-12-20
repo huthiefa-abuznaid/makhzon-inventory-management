@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Makhzon | مخزون
 
-## Getting Started
+Arabic and English inventory manager for tracking products, stock movements and low-stock alerts.
 
-First, run the development server:
+![Dashboard](docs/screenshots/main.png)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+*Dashboard preview with sample data.*
+
+## Local setup
+
+Create a dedicated PostgreSQL database. Copy `.env.example` to `.env` and set `DATABASE_URL` to that database. Never point it at an unrelated database.
+
+```powershell
+npm install
+npm run prisma:generate
+npx prisma migrate deploy
+npm run dev -- --hostname 127.0.0.1 --port 3002
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://127.0.0.1:3002](http://127.0.0.1:3002). If port 3002 is already in use, choose another local port, such as 3003.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+The database contains no demonstration inventory. There is no seed command. Product, category, and stock movement changes are persisted in PostgreSQL. Product deletions preserve movement history by archiving products that have stock or movement records.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages and API
 
-## Learn More
+- `/` — Database-derived dashboard, charts, inventory values, and alerts.
+- `/products` — Search, filters, sorting, pagination, product details, create, update, and delete/archive.
+- `/categories` — Category list, create, update, and guarded deletion.
+- `/stock` — Searchable movement history and transactional IN/OUT/ADJUSTMENT entry.
+- `/alerts` — Low/out-of-stock filters and restocking.
+- `/settings` — Language, theme, sidebar, density, and product display preferences.
 
-To learn more about Next.js, take a look at the following resources:
+JSON endpoints are under `/api/products`, `/api/categories`, `/api/stock-movements`, `/api/alerts`, and `/api/dashboard`. Request validation is server-side. Stock changes use serializable transactions, concurrency retries, database constraints, and an `Idempotency-Key`. Historical movements cannot be cascade-deleted.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `src/app` — App Router pages and API handlers.
+- `src/components` — Interface and layout components.
+- `src/context`, `src/hooks`, `src/i18n` — Preferences, hooks, and English/Arabic strings.
+- `src/lib` — Currency, API validation/response, Prisma client, and inventory services.
+- `prisma` — Schema and SQL migrations, including quantity and movement constraints.
+- `src/tests` — UI/utilities and isolated database integration tests.
 
-## Deploy on Vercel
+## Verification
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```powershell
+npm run prisma:validate
+npm run prisma:generate
+npm test
+npm run test:db
+npm run lint
+npm run build
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`npm run test:db` only targets the dedicated local `makhzon_test` database and deploys migrations without resetting it. The regular `npm test` suite excludes database integration tests so it cannot write to development data.
